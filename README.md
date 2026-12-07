@@ -238,3 +238,7 @@ JavaScript fallback.
 Use Node.js 24.22.3 and a fresh frozen installation when diagnosing native
 loading errors. Production Docker builds install dependencies inside the
 target architecture; they do not copy host `node_modules`.
+
+The image builds on Docker Hardened Images (`dhi.io/node`, Debian 13): run
+`docker login dhi.io` once before `docker build`. Pulling the published image
+needs no login. The image has no shell and no package manager.
