@@ -154,10 +154,10 @@ describe('Logger Sanitizer', () => {
   test.each([22, 1500])(
     'masks a %i-char secret that crosses the truncation cut',
     (secretLength) => {
-      const secret = 'generated-secret-'.padEnd(secretLength, 'x')
+      const fixture = 'fixture-'.padEnd(secretLength, 'x')
       const keptChars = 5
       const prefix = 'a'.repeat(MAX_STRING_LENGTH - keptChars)
-      const output = sanitize(`${prefix}${secret} end`, { secrets: [secret] })
+      const output = sanitize(`${prefix}${fixture} end`, { secrets: [fixture] })
 
       expect(output).toBe(`${prefix}${'*'.repeat(keptChars)}[Truncated]`)
     }

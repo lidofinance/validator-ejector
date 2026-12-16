@@ -466,10 +466,11 @@ describe('config module', () => {
     })
 
     test('the validation config is a part of the main config', () => {
+      const fixture = 'generated-fixture'
       const env = {
         ...configBase,
         MESSAGES_LOCATION: 'messages',
-        MESSAGES_PASSWORD: 'generated-password',
+        MESSAGES_PASSWORD: fixture,
         VALIDATORS_BATCH_SIZE: '8',
       } as unknown as NodeJS.ProcessEnv
 
