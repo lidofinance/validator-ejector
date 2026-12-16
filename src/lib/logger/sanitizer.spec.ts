@@ -1,3 +1,4 @@
+import { MAX_STRING_LENGTH } from '@lidofinance/satanizer'
 import { makeLogger } from './index.js'
 import { sanitize, stringify } from './sanitizer.js'
 
@@ -146,6 +147,21 @@ describe('Logger Sanitizer', () => {
     // reports sizes so the offending secret can be traced, never its contents
     expect(output).toContain(String(oversizedValue.length))
   })
+
+  // satanizer cuts a string at MAX_STRING_LENGTH. The secret starts before
+  // the cut and ends after it: its kept part must be masked, not printed.
+  // The long secret is longer than the default scan window past the cut
+  test.each([22, 1500])(
+    'masks a %i-char secret that crosses the truncation cut',
+    (secretLength) => {
+      const secret = 'generated-secret-'.padEnd(secretLength, 'x')
+      const keptChars = 5
+      const prefix = 'a'.repeat(MAX_STRING_LENGTH - keptChars)
+      const output = sanitize(`${prefix}${secret} end`, { secrets: [secret] })
+
+      expect(output).toBe(`${prefix}${'*'.repeat(keptChars)}[Truncated]`)
+    }
+  )
 
   test('masks overlapping secrets once', () => {
     expect(

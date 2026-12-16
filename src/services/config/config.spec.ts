@@ -452,6 +452,32 @@ describe('config module', () => {
       expect(config.CONSENSUS_NODE).toEqual(['http://cl-a:5051'])
     })
 
+    test('CONSENSUS_NODE_FILE in the validation config', () => {
+      writeFileSync(clPath, 'http://cl-a:5051\n')
+
+      const config = makeValidationConfig({
+        env: {
+          CONSENSUS_NODE_FILE: clPath,
+          MESSAGES_LOCATION: 'messages',
+        } as unknown as NodeJS.ProcessEnv,
+      })
+
+      expect(config.CONSENSUS_NODE).toEqual(['http://cl-a:5051'])
+    })
+
+    test('the validation config is a part of the main config', () => {
+      const env = {
+        ...configBase,
+        MESSAGES_LOCATION: 'messages',
+        MESSAGES_PASSWORD: 'generated-password',
+        VALIDATORS_BATCH_SIZE: '8',
+      } as unknown as NodeJS.ProcessEnv
+
+      expect(makeConfig({ logger, env })).toMatchObject(
+        makeValidationConfig({ env })
+      )
+    })
+
     test('VALIDATOR_EXIT_WEBHOOK_FILE', () => {
       writeFileSync(webhookPath, 'http://webhook/secret-path')
 

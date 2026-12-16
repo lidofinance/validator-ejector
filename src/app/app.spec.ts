@@ -1,3 +1,4 @@
+import http from 'http'
 import { makeLogger } from '../lib/index.js'
 import nock from 'nock'
 import { mockEthServer } from '../test/mock-eth-server.js'
@@ -123,24 +124,50 @@ describe('App bootstrap', () => {
       },
       { httpPort: port }
     )
+    // Created before the start, so the test can finish the initial load even
+    // when the start has not reached it yet
     let finishInitialLoad: () => void = () => undefined
-    mockJobProcessor(
-      () => new Promise<void>((resolve) => (finishInitialLoad = resolve))
+    const initialLoad = new Promise<void>(
+      (resolve) => (finishInitialLoad = resolve)
     )
+    mockJobProcessor(() => initialLoad)
+
+    // The app keeps its HTTP server to itself, so the test takes it from here
+    // to close it
+    const createServer = vi.spyOn(http, 'createServer')
 
     const module = await getApp()
     const running = module.run()
-    // The socket opens before the initial load: the 503 window is observable
-    await vi.waitFor(async () => {
-      expect(await getStatus(port, '/health')).toBe(200)
-    })
-    expect(await getStatus(port, '/ready')).toBe(503)
+    try {
+      // The socket opens before the initial load: the 503 window is observable
+      await vi.waitFor(async () => {
+        expect(await getStatus(port, '/health')).toBe(200)
+      })
+      expect(await getStatus(port, '/ready')).toBe(503)
 
-    finishInitialLoad()
-    await running
+      finishInitialLoad()
+      await running
 
-    expect(await getStatus(port, '/ready')).toBe(200)
-    await module.destroy()
+      expect(await getStatus(port, '/ready')).toBe(200)
+    } finally {
+      // A failed check must not leave the initial load pending or the socket
+      // open
+      finishInitialLoad()
+      await running.catch(() => undefined)
+      await module.destroy()
+      const server: http.Server | undefined =
+        createServer.mock.results[0]?.value
+      createServer.mockRestore()
+      if (server) {
+        await new Promise<void>((resolve) => {
+          server.closeAllConnections()
+          server.close(() => resolve())
+        })
+      }
+    }
+
+    // The socket is closed: the port refuses a new connection
+    await expect(getStatus(port, '/health')).rejects.toThrow()
   })
 
   it('should throw an error if both MESSAGES_LOCATION and VALIDATOR_EXIT_WEBHOOK are defined', async () => {

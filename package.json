@@ -9,7 +9,7 @@
     "@chainsafe/bls-keystore": "3.0.0",
     "@chainsafe/blst": "2.2.0",
     "@google-cloud/storage": "8.4.0",
-    "@lidofinance/satanizer": "0.64.0",
+    "@lidofinance/satanizer": "0.64.3",
     "@lodestar/params": "1.50.0",
     "@lodestar/types": "1.50.0",
     "@prometheus-io/client": "0.16.1",
