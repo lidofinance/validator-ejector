@@ -76,7 +76,7 @@ Their imported APIs remain available in the selected releases:
 | `mocha/diff` | 8.0.4 | Reporters use synchronous `createPatch()` and `diffWordsWithSpace()`. |
 | `mocha/serialize-javascript` | 7.1.2 | Worker options use the CommonJS serializer with `unsafe: true` and `ignoreFunction: true`. |
 | `@sentry/node/cookie` | 0.7.2 | The request parser uses `parse()`; the stricter cookie serializer is not its call path. |
-| `@ethersproject/providers/ws` | 8.22.0 | Retains the WebSocket 8 client API within the same major. |
+| `@ethersproject/providers/ws` | 8.23.1 | Retains the WebSocket 8 client API within the same major. |
 
 Some overrides cross an upstream declared major range. They require the
 full application and fork tests plus checks of the affected package APIs.

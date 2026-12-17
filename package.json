@@ -64,6 +64,6 @@
     "**/mocha/diff": "8.0.4",
     "**/mocha/serialize-javascript": "7.1.2",
     "**/@sentry/node/cookie": "0.7.2",
-    "**/@ethersproject/providers/ws": "8.22.0"
+    "**/@ethersproject/providers/ws": "8.23.1"
   }
 }
