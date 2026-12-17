@@ -12,6 +12,10 @@ import {
   url_list,
   normalizeUrlList,
 } from '../../lib/index.js'
+import {
+  ValidationEmptyError,
+  ValidationError,
+} from '../../lib/validator/errors.js'
 import { readFileSync } from 'fs'
 
 export type ConfigService = ReturnType<typeof makeConfig>
@@ -32,13 +36,13 @@ export const makeConfig = ({
 
   const config = {
     EXECUTION_NODE: url_list(
-      env.EXECUTION_NODE,
+      envOrFile(env, 'EXECUTION_NODE'),
       'Please, setup EXECUTION_NODE address. Example: http://1.2.3.4:8545 or http://primary:8545,http://backup:8545'
     ),
-    CONSENSUS_NODE: url_list(
-      env.CONSENSUS_NODE,
-      'Please, setup CONSENSUS_NODE address. Example: http://1.2.3.4:5051 or http://primary:5051,http://backup:5051'
-    ),
+    // CONSENSUS_NODE, MESSAGES_LOCATION, MESSAGES_PASSWORD and
+    // VALIDATORS_BATCH_SIZE have one definition, shared with the
+    // validate-messages script
+    ...makeValidationConfig({ env }),
     JWT_SECRET_PATH: optional(() => str(env.JWT_SECRET_PATH)),
     LOCATOR_ADDRESS: str(
       env.LOCATOR_ADDRESS,
@@ -78,10 +82,9 @@ export const makeConfig = ({
           'Please, setup SUBMIT_TX_HASH_ALLOWLIST. Example: ["0x123abc","0x456def"]'
         )
       ) ?? [],
-    MESSAGES_LOCATION: optional(() => str(env.MESSAGES_LOCATION)),
-    VALIDATOR_EXIT_WEBHOOK: optional(() => str(env.VALIDATOR_EXIT_WEBHOOK)),
-
-    MESSAGES_PASSWORD: optional(() => str(envOrFile(env, 'MESSAGES_PASSWORD'))),
+    VALIDATOR_EXIT_WEBHOOK: optional(() =>
+      str(envOrFile(env, 'VALIDATOR_EXIT_WEBHOOK'))
+    ),
 
     BLOCKS_PRELOAD: Math.max(
       1,
@@ -90,10 +93,6 @@ export const makeConfig = ({
     LOAD_LOGS_STEP: Math.max(
       1,
       Math.floor(optional(() => num(env.LOAD_LOGS_STEP)) || 10000)
-    ),
-    VALIDATORS_BATCH_SIZE: Math.max(
-      1,
-      Math.floor(optional(() => num(env.VALIDATORS_BATCH_SIZE)) || 1000)
     ),
     JOB_INTERVAL: optional(() => num(env.JOB_INTERVAL)) ?? 384000, // 1 epoch
 
@@ -180,10 +179,14 @@ export const makeConfig = ({
   return config
 }
 
+/**
+ * The config of the validate-messages script. makeConfig includes it, so
+ * each of these variables is read in one place.
+ */
 export const makeValidationConfig = ({ env }: { env: NodeJS.ProcessEnv }) => {
   const config = {
     CONSENSUS_NODE: url_list(
-      env.CONSENSUS_NODE,
+      envOrFile(env, 'CONSENSUS_NODE'),
       'Please, setup CONSENSUS_NODE address. Example: http://1.2.3.4:5051 or http://primary:5051,http://backup:5051'
     ),
     MESSAGES_LOCATION: optional(() => str(env.MESSAGES_LOCATION)),
@@ -199,29 +202,59 @@ export const makeValidationConfig = ({ env }: { env: NodeJS.ProcessEnv }) => {
 export const makeLoggerConfig = ({ env }: { env: NodeJS.ProcessEnv }) => {
   const config = {
     LOGGER_LEVEL: optional(() => level_attr(env.LOGGER_LEVEL)) ?? 'info',
-    LOGGER_FORMAT: optional(() => log_format(env.LOGGER_FORMAT)) ?? 'simple',
-    LOGGER_SECRETS:
-      optional(() =>
-        json_arr(
-          env.LOGGER_SECRETS,
-          (secrets) => secrets.map(str),
-          'Please, setup LOGGER_SECRETS. Example: ["EXECUTION_NODE","CONSENSUS_NODE"]'
-        )
-      ) ?? [],
+    LOGGER_FORMAT: optional(() => log_format(env.LOGGER_FORMAT)) ?? 'json',
+    LOGGER_SECRETS: optional(() => loggerSecrets(env.LOGGER_SECRETS)) ?? [],
   }
 
   // Resolve the value of an env var if such exists. RPC endpoints are stored
   // as arrays in config logs, so include each comma-separated endpoint too.
   config.LOGGER_SECRETS = Array.from(
-    new Set(
-      config.LOGGER_SECRETS.flatMap((envVar) =>
+    new Set([
+      ...config.LOGGER_SECRETS.flatMap((envVar) =>
         resolveLoggerSecretValues(env, envVar)
-      )
-    )
+      ),
+      ...resolveAutomaticLoggerSecrets(env),
+    ])
   )
 
   return config
 }
+
+// LOGGER_SECRETS may hold literal secret values, so its validation error
+// carries neither the input nor an item: a start error prints the error
+// object, and the fallback logger has no mask for these values.
+const loggerSecrets = (input: string | undefined) => {
+  try {
+    return json_arr(
+      input,
+      (secrets) =>
+        secrets.map((secret) =>
+          str(secret, 'Every LOGGER_SECRETS item must be a string')
+        ),
+      'Please, setup LOGGER_SECRETS. Example: ["EXECUTION_NODE","CONSENSUS_NODE"]'
+    )
+  } catch (error) {
+    if (error instanceof ValidationEmptyError) throw error
+    throw new ValidationError(error.message)
+  }
+}
+
+/**
+ * The values of the secret env vars, masked without any LOGGER_SECRETS. A name
+ * without a value is skipped, so the name itself stays readable in the config
+ * dump. A secret file that cannot be read is skipped here: the config
+ * validation reports it.
+ */
+export const resolveAutomaticLoggerSecrets = (env: NodeJS.ProcessEnv) =>
+  LOGGER_SECRET_ENV_VARS.flatMap((envVar) => {
+    try {
+      return envOrFile(env, envVar)
+        ? resolveLoggerSecretValues(env, envVar)
+        : []
+    } catch {
+      return []
+    }
+  })
 
 export const makeWebhookProcessorConfig = ({
   env,
@@ -255,6 +288,14 @@ const webhookToken = (env: NodeJS.ProcessEnv): string | undefined => {
 
   return undefined
 }
+
+const LOGGER_SECRET_ENV_VARS = [
+  'EXECUTION_NODE',
+  'CONSENSUS_NODE',
+  'VALIDATOR_EXIT_WEBHOOK',
+  'MESSAGES_PASSWORD',
+  'WEBHOOK_TOKEN',
+]
 
 const LOGGER_SECRET_URL_LIST_ENV_VARS = new Set([
   'EXECUTION_NODE',

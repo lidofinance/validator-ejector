@@ -1,6 +1,6 @@
 # Dependency maintenance
 
-The supported runtime is Node.js 24.22.1 with Yarn 1.22.22. Direct dependency
+The supported runtime is Node.js 24.22.3 with Yarn 1.22.22. Direct dependency
 versions and security resolutions are exact. `yarn.lock` records the complete
 resolved graph. Use `yarn install --frozen-lockfile --non-interactive` in CI
 and when reproducing a build.
@@ -76,7 +76,7 @@ Their imported APIs remain available in the selected releases:
 | `mocha/diff` | 8.0.4 | Reporters use synchronous `createPatch()` and `diffWordsWithSpace()`. |
 | `mocha/serialize-javascript` | 7.1.2 | Worker options use the CommonJS serializer with `unsafe: true` and `ignoreFunction: true`. |
 | `@sentry/node/cookie` | 0.7.2 | The request parser uses `parse()`; the stricter cookie serializer is not its call path. |
-| `@ethersproject/providers/ws` | 8.22.0 | Retains the WebSocket 8 client API within the same major. |
+| `@ethersproject/providers/ws` | 8.23.1 | Retains the WebSocket 8 client API within the same major. |
 
 Some overrides cross an upstream declared major range. They require the
 full application and fork tests plus checks of the affected package APIs.
