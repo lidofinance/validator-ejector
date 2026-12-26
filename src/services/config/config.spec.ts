@@ -53,6 +53,22 @@ describe('config module', () => {
     })
   })
 
+  test.each(['', '   '])('defaults blank optional settings %#', (value) => {
+    const config = mockConfig(logger, {
+      JOB_INTERVAL: value,
+      HTTP_PORT: value,
+      CAPELLA_FORK_VERSION: value,
+    })
+
+    expect(config.JOB_INTERVAL).toBe(384000)
+    expect(config.HTTP_PORT).toBe(8989)
+    expect(config.CAPELLA_FORK_VERSION).toBeUndefined()
+  })
+
+  test('keeps a zero HTTP_PORT', () => {
+    expect(mockConfig(logger, { HTTP_PORT: '0' }).HTTP_PORT).toBe(0)
+  })
+
   test('invalid optional bool config includes env var name', () => {
     const config = {
       ...configBase,
@@ -772,6 +788,20 @@ describe('webhook processor config', () => {
     })
 
     expect(config.WEBHOOK_HEADER).toBe('X-Api-Key')
+  })
+
+  test.each(['', '   '])('defaults blank settings %#', (value) => {
+    const config = makeWebhookProcessorConfig({
+      env: {
+        WEBHOOK_HEADER: value,
+        WEBHOOK_ABORT_TIMEOUT_MS: value,
+        WEBHOOK_MAX_RETRIES: value,
+      } as NodeJS.ProcessEnv,
+    })
+
+    expect(config.WEBHOOK_HEADER).toBe('Authorization')
+    expect(config.WEBHOOK_ABORT_TIMEOUT_MS).toBe(10_000)
+    expect(config.WEBHOOK_MAX_RETRIES).toBe(0)
   })
 
   test('unreadable WEBHOOK_TOKEN_FILE throws', () => {
