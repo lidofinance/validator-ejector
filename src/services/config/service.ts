@@ -24,6 +24,9 @@ export type EjectorScope = {
   operatorIds: number[]
 }
 
+const blankAsUnset = (value: string | undefined) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value
+
 export const makeConfig = ({
   env,
 }: {
@@ -94,9 +97,9 @@ export const makeConfig = ({
       1,
       Math.floor(optional(() => num(env.LOAD_LOGS_STEP)) || 10000)
     ),
-    JOB_INTERVAL: optional(() => num(env.JOB_INTERVAL)) ?? 384000, // 1 epoch
+    JOB_INTERVAL: optional(() => num(blankAsUnset(env.JOB_INTERVAL))) ?? 384000, // 1 epoch
 
-    HTTP_PORT: optional(() => num(env.HTTP_PORT)) ?? 8989,
+    HTTP_PORT: optional(() => num(blankAsUnset(env.HTTP_PORT))) ?? 8989,
     RUN_METRICS:
       optional(() =>
         bool(
@@ -137,7 +140,9 @@ export const makeConfig = ({
         )
       ) ?? false,
 
-    CAPELLA_FORK_VERSION: optional(() => str(env.CAPELLA_FORK_VERSION)),
+    CAPELLA_FORK_VERSION: optional(() =>
+      str(blankAsUnset(env.CAPELLA_FORK_VERSION))
+    ),
 
     OPERATOR_IDS: [] as number[],
     STAKING_MODULE_IDS: [] as string[],
@@ -263,10 +268,12 @@ export const makeWebhookProcessorConfig = ({
 }) => {
   const config = {
     WEBHOOK_ABORT_TIMEOUT_MS:
-      optional(() => num(env.WEBHOOK_ABORT_TIMEOUT_MS)) ?? 10_000,
-    WEBHOOK_MAX_RETRIES: optional(() => num(env.WEBHOOK_MAX_RETRIES)) ?? 0,
+      optional(() => num(blankAsUnset(env.WEBHOOK_ABORT_TIMEOUT_MS))) ?? 10_000,
+    WEBHOOK_MAX_RETRIES:
+      optional(() => num(blankAsUnset(env.WEBHOOK_MAX_RETRIES))) ?? 0,
     WEBHOOK_TOKEN: webhookToken(env),
-    WEBHOOK_HEADER: optional(() => str(env.WEBHOOK_HEADER)) ?? 'Authorization',
+    WEBHOOK_HEADER:
+      optional(() => str(blankAsUnset(env.WEBHOOK_HEADER))) ?? 'Authorization',
   }
 
   return config
